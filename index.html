@@ -1,0 +1,541 @@
+<!doctype html>
+<!--
+  Kafe Cave - MVP landing page + inline AI Connect chat.
+  Pattern: TensorPass AI Connect web-components (one script tag + <aiconnect-chat>).
+  The chat reads the cafe menu from the MCP server at /api/mcp (server.mjs).
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kafe Cave — Find your perfect order</title>
+    <meta name="description" content="Kafe Cave is a small, warm, modern cafe. Ask our AI menu assistant to find the right drink or bite, based on your taste, budget, and mood." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600&family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/@tensorpass/aiconnect-elements@0.1/dist/aiconnect-elements.js" defer></script>
+    <style>
+      :root {
+        --bg: #faf6f1;
+        --bg-warm: #f3ebe2;
+        --bg-deep: #efe4d8;
+        --ink: #2c2118;
+        --muted: #6b5d52;
+        --accent: #b86a4b;
+        --accent-soft: #ecd8cd;
+        --card: #fffaf6;
+        --border: #e6d9cd;
+        --radius: 16px;
+        --shadow: 0 8px 28px rgba(44, 33, 24, 0.05);
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 72px; }
+      header {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+        padding: 10px 0 28px; border-bottom: 1px solid var(--border); margin-bottom: 44px;
+      }
+      .brand {
+        font-family: "Fraunces", Georgia, serif; font-size: 28px; font-weight: 700;
+        letter-spacing: -0.01em; color: var(--ink); text-decoration: none;
+      }
+      .brand span { color: var(--accent); }
+      .tag { font-size: 12px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+
+      .hero {
+        display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 36px; align-items: end;
+        margin-bottom: 40px;
+      }
+      .eyebrow {
+        display: inline-flex; align-items: center; gap: 8px;
+        font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+        color: var(--accent); margin-bottom: 16px;
+      }
+      .eyebrow::before { content: ""; width: 28px; height: 1px; background: var(--accent); }
+      h1 {
+        font-family: "Fraunces", Georgia, serif;
+        font-size: clamp(38px, 5.6vw, 64px); line-height: 1.06; letter-spacing: -0.02em;
+        margin: 0 0 20px; max-width: 760px;
+      }
+      .lead { font-size: 18px; color: var(--muted); max-width: 600px; margin: 0; }
+      .hero-aside {
+        background: var(--bg-warm); border: 1px solid var(--border); border-radius: var(--radius);
+        padding: 24px;
+      }
+      .hero-aside .label { font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+      .hero-aside p { margin: 0; color: var(--muted); font-size: 15px; }
+      .hero-aside .big { font-family: "Fraunces", Georgia, serif; font-size: 22px; color: var(--ink); margin-bottom: 8px; line-height: 1.3; }
+      .pill-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+      .pill {
+        font-size: 13px; color: var(--muted); background: var(--bg-warm);
+        border: 1px solid var(--border); padding: 8px 14px; border-radius: 999px;
+      }
+
+      .how {
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+        margin: 0 0 52px; padding: 0; list-style: none;
+      }
+      .how li {
+        background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+        padding: 20px 20px 18px;
+      }
+      .step-num {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft);
+        color: var(--accent); font-size: 13px; font-weight: 600; margin-bottom: 12px;
+      }
+      .how h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+      .how p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.6; }
+
+      .section-label {
+        font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+        color: var(--muted); margin: 0 0 10px;
+      }
+      .section-title {
+        font-family: "Fraunces", Georgia, serif; font-size: clamp(28px, 4vw, 38px);
+        margin: 0 0 10px; letter-spacing: -0.01em; line-height: 1.15;
+      }
+      .section-note { color: var(--muted); margin: 0 0 22px; max-width: 660px; font-size: 16px; }
+
+      /* Page shell: content left, fixed chat panel right */
+      .page-shell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 480px;
+        min-height: 100vh;
+        align-items: start;
+        transition: grid-template-columns 0.25s ease;
+      }
+      .page-shell.chat-hidden { grid-template-columns: minmax(0, 1fr) 0px; }
+      .main-col { min-width: 0; }
+      .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 28px 72px; }
+
+      .chat-panel {
+        position: sticky;
+        top: 0;
+        width: 480px;
+        height: 100dvh;
+        background: var(--card);
+        border-left: 1px solid var(--border);
+        box-shadow: -8px 0 28px rgba(44, 33, 24, 0.04);
+        overflow: hidden;
+        transition: transform 0.25s ease, opacity 0.2s ease;
+      }
+      .page-shell.chat-hidden .chat-panel {
+        transform: translateX(100%);
+        opacity: 0;
+        pointer-events: none;
+      }
+      .chat-panel-inner {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        padding: 20px 18px 16px;
+        min-height: 0;
+      }
+      .chat-panel-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 14px;
+        margin-bottom: 14px;
+        border-bottom: 1px solid var(--border);
+        flex-shrink: 0;
+      }
+      .chat-panel-title {
+        font-family: "Fraunces", Georgia, serif;
+        font-size: 24px;
+        line-height: 1.2;
+        margin: 0;
+        letter-spacing: -0.01em;
+      }
+      .chat-panel-note { margin: 0 0 12px; font-size: 13px; color: var(--muted); line-height: 1.6; flex-shrink: 0; }
+      .panel-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border: 1px solid var(--border);
+        background: var(--bg-warm);
+        color: var(--ink);
+        border-radius: 10px;
+        cursor: pointer;
+        flex-shrink: 0;
+        font: inherit;
+        font-size: 18px;
+        line-height: 1;
+      }
+      .panel-toggle:hover { background: var(--bg-deep); }
+      .panel-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .chat-panel-body {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .chat-panel-body aiconnect-chat { --aic-inline-height: 100%; flex: 1; min-height: 0; display: block; }
+      .chat-panel-foot {
+        margin: 12px 0 0;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--muted);
+        flex-shrink: 0;
+      }
+      .chat-panel-foot strong { color: var(--ink); font-weight: 600; }
+      .frame-notice {
+        margin: 0 0 12px; padding: 10px 12px; font-size: 13px; color: var(--muted);
+        background: var(--bg-warm); border: 1px solid var(--border); border-radius: 10px; flex-shrink: 0;
+      }
+      .frame-notice[hidden] { display: none; }
+
+
+      /* Kiosk left layout */
+      .kiosk-wrap {
+        max-width: none;
+        min-height: 100vh;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        padding: 28px 40px 0;
+      }
+      .kiosk-top {
+        display: flex; align-items: center; justify-content: space-between; gap: 16px;
+        padding: 6px 0 18px; border-bottom: 1px solid var(--border); margin-bottom: 0;
+      }
+      .kiosk-badge {
+        font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+        color: var(--muted); border: 1px solid var(--border); background: var(--bg-warm);
+        padding: 9px 14px; border-radius: 999px;
+      }
+      .kiosk-main {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        text-align: center; padding: 40px 20px 36px; min-height: 0;
+      }
+      .kiosk-eyebrow { margin-bottom: 18px; }
+      .kiosk-eyebrow::before { display: none; }
+      .kiosk-title {
+        font-family: "Fraunces", Georgia, serif;
+        font-size: clamp(38px, 4.8vw, 62px); line-height: 1.08; letter-spacing: -0.02em;
+        margin: 0 0 20px; max-width: 760px;
+      }
+      .kiosk-title-soft { color: #5a4638; }
+      .kiosk-lead { max-width: 560px; margin: 0 0 34px; font-size: 18px; }
+      .kiosk-actions { display: flex; flex-direction: column; gap: 14px; width: min(420px, 100%); }
+      .btn {
+        font: inherit; font-size: 17px; font-weight: 600; min-height: 64px; border-radius: 14px;
+        cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+        padding: 14px 24px; transition: background 0.18s ease, border-color 0.18s ease, transform 0.06s ease;
+      }
+      .btn:active { transform: translateY(1px); }
+      .btn:focus-visible, .menu-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+      .btn-primary { background: var(--ink); color: #fffaf6; border: 1px solid var(--ink); box-shadow: 0 8px 20px rgba(44,33,24,0.10); }
+      .btn-primary:hover { background: #3a2d22; }
+      .btn-secondary { background: transparent; color: var(--ink); border: 1.5px solid #cdb9a8; }
+      .btn-secondary:hover { background: var(--bg-warm); border-color: #a98e79; }
+      .kiosk-bottom {
+        border-top: 1px solid var(--border);
+        display: flex; align-items: center; justify-content: center; gap: 18px;
+        padding: 22px 10px 26px; margin-top: 0; flex-wrap: wrap;
+        font-size: 14px; color: var(--muted);
+      }
+      .kiosk-step { display: inline-flex; align-items: center; gap: 10px; }
+      .kiosk-step strong { color: var(--ink); font-weight: 600; }
+      .kiosk-step-num {
+        width: 24px; height: 24px; border-radius: 50%; border: 1px solid #ccb7a5;
+        display: inline-flex; align-items: center; justify-content: center;
+        font-size: 11px; font-weight: 700; color: var(--muted); background: var(--bg-warm); flex-shrink: 0;
+      }
+      .kiosk-step-arrow { color: #b79f8d; font-size: 16px; }
+
+      /* Menu popup */
+      .menu-modal {
+        position: fixed; inset: 0; background: rgba(44, 33, 24, 0.42);
+        display: none; align-items: center; justify-content: center;
+        padding: 24px; z-index: 80;
+      }
+      .menu-modal.open { display: flex; }
+      .menu-dialog {
+        background: #fffaf6; width: min(980px, 100%); max-height: calc(100dvh - 48px);
+        border-radius: 22px; border: 1px solid var(--border);
+        box-shadow: 0 24px 70px rgba(44, 33, 24, 0.22);
+        display: flex; flex-direction: column; overflow: hidden;
+      }
+      .menu-dialog-head {
+        display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+        padding: 24px 28px 18px; border-bottom: 1px solid var(--border); background: #fffaf6;
+      }
+      .menu-dialog-head .section-label { margin-bottom: 6px; }
+      .menu-dialog-title {
+        font-family: "Fraunces", Georgia, serif; font-size: 34px; line-height: 1.1;
+        margin: 0 0 6px; letter-spacing: -0.01em;
+      }
+      .menu-dialog-note { margin: 0; font-size: 14px; color: var(--muted); }
+      .menu-close {
+        width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--border);
+        background: var(--bg-warm); color: var(--ink); font: inherit; font-size: 24px; line-height: 1;
+        cursor: pointer; flex-shrink: 0;
+      }
+      .menu-close:hover { background: var(--bg-deep); }
+      .menu-dialog-body { overflow-y: auto; padding: 8px 28px 24px; }
+      .menu-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+      .menu-group { padding: 16px 0 0; min-width: 0; }
+      .menu-group + .menu-group { border-left: 1px solid var(--border); padding-left: 28px; margin-left: 28px; }
+      .menu-group-head {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+        padding-bottom: 10px; border-bottom: 1.5px solid #d8cabb; margin-bottom: 2px;
+      }
+      .menu-group h3 { font-family: "Fraunces", Georgia, serif; font-size: 22px; margin: 0; }
+      .menu-group .group-meta { font-size: 12px; color: var(--muted); margin: 0; font-weight: 500; }
+      .menu-list { list-style: none; margin: 0; padding: 0; }
+      .menu-item {
+        display: flex; justify-content: space-between; gap: 16px; align-items: flex-start;
+        padding: 11px 0; border-bottom: 1px dashed #eaded3;
+      }
+      .menu-item:last-child { border-bottom: 0; }
+      .item-name { font-size: 15px; font-weight: 500; margin: 0; color: var(--ink); }
+      .item-meta { font-size: 12px; color: var(--muted); margin: 3px 0 0; line-height: 1.45; }
+      .item-price { font-size: 14px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; padding-top: 1px; }
+
+      footer.page-foot {
+        margin-top: 0; padding: 0; border-top: 0;
+      }
+
+      @media (max-width: 980px) {
+        .page-shell, .page-shell.chat-hidden { grid-template-columns: minmax(0, 1fr); }
+        .chat-panel {
+          position: fixed;
+          top: 0;
+          right: 0;
+          bottom: 0;
+          width: min(480px, calc(100vw - 24px));
+          height: 100dvh;
+          z-index: 50;
+          border-left: 1px solid var(--border);
+          box-shadow: -12px 0 32px rgba(44, 33, 24, 0.12);
+        }
+      }
+      @media (max-width: 900px) {
+        .kiosk-title { font-size: clamp(36px, 7vw, 52px); }
+        .menu-groups { grid-template-columns: 1fr; gap: 0; }
+        .menu-group + .menu-group { border-left: 0; padding-left: 0; margin-left: 0; border-top: 1px solid var(--border); margin-top: 10px; padding-top: 18px; }
+      }
+      @media (max-width: 720px) {
+        .kiosk-wrap { padding: 20px 18px 0; min-height: auto; }
+        .kiosk-top { padding: 4px 0 14px; }
+        .kiosk-main { padding: 34px 6px 28px; align-items: flex-start; text-align: left; }
+        .kiosk-eyebrow::before { display: inline-block; }
+        .kiosk-lead { margin-bottom: 28px; font-size: 17px; }
+        .kiosk-actions { width: 100%; }
+        .btn { min-height: 68px; }
+        .kiosk-bottom { flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px 2px 24px; }
+        .kiosk-step-arrow { display: none; }
+        .menu-modal { padding: 0; }
+        .menu-dialog { width: 100%; max-height: 100dvh; height: 100dvh; border-radius: 0; border: 0; }
+        .menu-dialog-head { padding: 20px 20px 16px; }
+        .menu-dialog-body { padding: 6px 20px 24px; }
+        .menu-dialog-title { font-size: 30px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-shell" id="page-shell">
+      <div class="main-col">
+        <div class="wrap kiosk-wrap">
+          <header class="kiosk-top">
+            <a class="brand" href="/">Kafe <span>Cave</span></a>
+            <div class="tag kiosk-badge">AI menu assistant demo</div>
+          </header>
+
+          <main class="kiosk-main" aria-label="Kafe Cave menu assistant">
+            <p class="eyebrow kiosk-eyebrow">A cafe in Jakarta</p>
+            <h1 class="kiosk-title">Say what you feel like.<br><span class="kiosk-title-soft">Get a real menu pick.</span></h1>
+            <p class="lead kiosk-lead">20 real drinks and bites. The assistant answers with 1–3 picks, with prices.</p>
+            <div class="kiosk-actions">
+              <button class="btn btn-primary" id="ask-assistant" type="button">Ask the assistant</button>
+              <button class="btn btn-secondary" id="open-menu" type="button" aria-haspopup="dialog" aria-controls="menu-modal">See the menu</button>
+            </div>
+          </main>
+
+          <footer class="kiosk-bottom" aria-label="How it works">
+            <span class="kiosk-step"><span class="kiosk-step-num">1</span><span><strong>You ask</strong> in your own words</span></span>
+            <span class="kiosk-step-arrow" aria-hidden="true">→</span>
+            <span class="kiosk-step"><span class="kiosk-step-num">2</span><span><strong>Assistant checks</strong> the 20-item menu</span></span>
+            <span class="kiosk-step-arrow" aria-hidden="true">→</span>
+            <span class="kiosk-step"><span class="kiosk-step-num">3</span><span><strong>You get 1–3 picks</strong>, with prices</span></span>
+          </footer>
+        </div>
+      </div>
+
+      <aside class="chat-panel" id="chat-panel" aria-label="Menu assistant">
+        <div class="chat-panel-inner">
+          <div class="chat-panel-head">
+            <div>
+              <p class="section-label" style="margin-bottom:6px;">AI assistant</p>
+              <h2 class="chat-panel-title">Find something you’ll love</h2>
+            </div>
+            <button class="panel-toggle" id="chat-toggle" type="button" aria-controls="chat-panel" aria-expanded="true" aria-label="Hide chat panel" title="Hide chat">
+              <span aria-hidden="true">›</span>
+            </button>
+          </div>
+          <p class="chat-panel-note">Tell us your taste, budget, mood, or dietary need. The assistant checks the real Kafe Cave menu.</p>
+          <p class="frame-notice" id="frame-notice" hidden>
+            AI Wallet works on top-level pages. Open this page in its own tab to answer with the wallet,
+            or sign in to OpenRouter from the chat.
+          </p>
+          <div class="chat-panel-body">
+            <!--
+              AI Connect inline chat (Web Component).
+              - mcp: this server's MCP endpoint exposing the search_menu tool.
+              - system: friendly, always search first, recommend 1-3 real items.
+            -->
+            <aiconnect-chat
+              variant="inline"
+              mcp="/api/mcp"
+              heading="Kafe Cave assistant"
+              credit
+              system="You are the friendly menu assistant for Kafe Cave, a small, warm, modern cafe. Your job is to help visitors pick from the menu. Rules: always call the search_menu tool before making a recommendation so your suggestions come from the real menu. Use only filters the visitor actually mentioned; never guess taste, mood, caffeine, vegan, or budget. If no budget is mentioned, do NOT send maxPrice. Map requests simply: 'coffee/kopi' -> query='coffee' (category Drink); 'tea' -> query='tea'; 'sweet' -> taste='Sweet' only; 'something refreshing' -> mood='Refreshing' only; 'no caffeine' -> caffeinated=false. Do not combine guessed filters. If results look off, do one broader search (fewer filters). When the tool result includes closeAlternatives or a note, use those real items to answer the actual request (coffee means espresso/americano/latte/caffeinated drinks; sweet means sweet items). Never claim an item is not on the menu unless a broad search confirms it. Be short, warm, and helpful. Recommend 1-3 real items. For each give name, price (Rp), and one short reason. If nothing matches perfectly, suggest closest options kindly. Keep answers in English. Never invent menu items or prices."
+              suggestions='["Something not sweet under Rp35.000", "A refreshing drink with no caffeine", "What’s good for a calm, focused work session?"]'
+              tool-labels='{"search_menu": "Checking the menu"}'
+            ></aiconnect-chat>
+          </div>
+          <p class="chat-panel-foot"><strong>Powered by AI Connect.</strong> Answers come from your own AI account.</p>
+        </div>
+      </aside>
+    </div>
+
+
+    <div class="menu-modal" id="menu-modal" aria-hidden="true">
+      <div class="menu-dialog" role="dialog" aria-modal="true" aria-labelledby="menu-dialog-title">
+        <div class="menu-dialog-head">
+          <div>
+            <p class="section-label">The menu</p>
+            <h2 class="menu-dialog-title" id="menu-dialog-title">Small menu, made with care</h2>
+            <p class="menu-dialog-note">All 20 items the assistant can recommend. Prices in IDR.</p>
+          </div>
+          <button class="menu-close" id="menu-close" type="button" aria-label="Close menu">
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+        <div class="menu-dialog-body">
+          <div class="menu-groups">
+            <div class="menu-group">
+              <div class="menu-group-head">
+                <h3>Drinks</h3>
+                <p class="group-meta">10 items</p>
+              </div>
+              <ul class="menu-list">
+                <li class="menu-item"><div><p class="item-name">Espresso Double Shot</p><p class="item-meta">Bitter · hot · vegan</p></div><span class="item-price">Rp22.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Iced Americano</p><p class="item-meta">Bitter · cold · vegan</p></div><span class="item-price">Rp24.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Chamomile Honey Tea</p><p class="item-meta">Sweet · hot</p></div><span class="item-price">Rp26.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Passionfruit Mint Cooler</p><p class="item-meta">Sour · cold · vegan</p></div><span class="item-price">Rp28.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Cafe Latte</p><p class="item-meta">Sweet · hot · caffeinated</p></div><span class="item-price">Rp30.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Strawberry Yogurt Fizz</p><p class="item-meta">Sour · cold</p></div><span class="item-price">Rp31.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Iced Aren Latte</p><p class="item-meta">Sweet · cold · caffeinated</p></div><span class="item-price">Rp32.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Dark Cocoa Velvet</p><p class="item-meta">Bitter · hot</p></div><span class="item-price">Rp33.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Matcha Latte</p><p class="item-meta">Sweet · hot · caffeinated</p></div><span class="item-price">Rp34.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Cold Brew Citrus Tonic</p><p class="item-meta">Sour · cold · vegan · caffeinated</p></div><span class="item-price">Rp35.000</span></li>
+              </ul>
+            </div>
+
+            <div class="menu-group">
+              <div class="menu-group-head">
+                <h3>Food</h3>
+                <p class="group-meta">10 items</p>
+              </div>
+              <ul class="menu-list">
+                <li class="menu-item"><div><p class="item-name">Butter Croissant</p><p class="item-meta">Savory · hot</p></div><span class="item-price">Rp25.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Pain au Chocolat</p><p class="item-meta">Sweet · hot</p></div><span class="item-price">Rp28.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Mango Chia Pudding</p><p class="item-meta">Sweet · cold · vegan</p></div><span class="item-price">Rp30.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Garlic Herb Bruschetta</p><p class="item-meta">Savory · hot · vegan</p></div><span class="item-price">Rp32.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Lemon Cheesecake Slice</p><p class="item-meta">Sour · cold</p></div><span class="item-price">Rp36.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Berry Granola Bowl</p><p class="item-meta">Sour · cold · vegan</p></div><span class="item-price">Rp38.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Tiramisu Classic</p><p class="item-meta">Sweet · cold · caffeinated</p></div><span class="item-price">Rp38.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Avocado Sourdough Toast</p><p class="item-meta">Savory · vegan</p></div><span class="item-price">Rp42.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Spicy Tuna Ciabatta</p><p class="item-meta">Savory · hot</p></div><span class="item-price">Rp44.000</span></li>
+                <li class="menu-item"><div><p class="item-name">Truffle Mushroom Melt</p><p class="item-meta">Savory · hot</p></div><span class="item-price">Rp45.000</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Show a hint when embedded in a preview frame (AI Wallet needs a top-level page).
+      if (window.top !== window) {
+        document.getElementById('frame-notice').hidden = false;
+      }
+
+      // Right chat panel: fixed width, browser-height, hide/show toggle.
+      (function () {
+        var shell = document.getElementById('page-shell');
+        var toggle = document.getElementById('chat-toggle');
+        if (!shell || !toggle) return;
+
+        function setOpen(open) {
+          shell.classList.toggle('chat-hidden', !open);
+          toggle.setAttribute('aria-expanded', String(open));
+          toggle.setAttribute('aria-label', open ? 'Hide chat panel' : 'Show chat panel');
+          toggle.title = open ? 'Hide chat' : 'Show chat';
+        }
+
+        toggle.addEventListener('click', function () { setOpen(shell.classList.contains('chat-hidden')); });
+        setOpen(true);
+      })();
+
+      // Menu popup + "Ask the assistant" action.
+      (function () {
+        var modal = document.getElementById('menu-modal');
+        var openBtn = document.getElementById('open-menu');
+        var closeBtn = document.getElementById('menu-close');
+        var askBtn = document.getElementById('ask-assistant');
+        var shell = document.getElementById('page-shell');
+        var chatInput = null;
+
+        function openMenu() {
+          modal.classList.add('open');
+          modal.setAttribute('aria-hidden', 'false');
+          closeBtn.focus();
+        }
+        function closeMenu() {
+          modal.classList.remove('open');
+          modal.setAttribute('aria-hidden', 'true');
+          openBtn.focus();
+        }
+        openBtn.addEventListener('click', openMenu);
+        closeBtn.addEventListener('click', closeMenu);
+        modal.addEventListener('click', function (e) { if (e.target === modal) closeMenu(); });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && modal.classList.contains('open')) closeMenu();
+        });
+
+        askBtn.addEventListener('click', function () {
+          shell.classList.remove('chat-hidden');
+          var toggle = document.getElementById('chat-toggle');
+          toggle.setAttribute('aria-expanded', 'true');
+          toggle.setAttribute('aria-label', 'Hide chat panel');
+          toggle.title = 'Hide chat';
+          // Best-effort focus into the chat widget.
+          setTimeout(function () {
+            var chat = document.querySelector('aiconnect-chat');
+            if (!chat) return;
+            // Try common input locations (light DOM or shadow root).
+            var input = chat.querySelector('textarea, input[type="text"], input:not([type])');
+            if (!input && chat.shadowRoot) input = chat.shadowRoot.querySelector('textarea, input[type="text"], input:not([type])');
+            if (input && typeof input.focus === 'function') input.focus();
+          }, 120);
+        });
+      })();
+    </script>
+  </body>
+</html>

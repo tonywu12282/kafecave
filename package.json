@@ -1,0 +1,14 @@
+{
+  "name": "kafe-cave-aiconnect",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kafe Cave MVP - AI Connect inline chat demo with MCP menu server.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1"
+  }
+}
